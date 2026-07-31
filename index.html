@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes" />
+    <title>Cash Flow Manager</title>
+
+    <!-- ApexCharts untuk Candlestick Chart interaktif (presisi seperti gambar) -->
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+    <!-- ECharts untuk Pie Chart di halaman Aset -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+    <style>
+        /* ===== RESET & BASE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        :root {
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-input: #f1f5f9;
+            --bg-nav: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+            --border-color: #e2e8f0;
+            --shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.08);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-dark: #4f46e5;
+            --green: #10b981;
+            --green-light: #34d399;
+            --red: #ef4444;
+            --red-light: #f87171;
+            --gold: #f59e0b;
+            --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            --chart-bg: #ffffff;
+            --chart-text: #333333;
+            --btn-group-bg: #e9ecef;
+            --btn-group-text: #495057;
+            --card-subtitle: #6c757d;
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #0f172a;
+            --bg-card: #1e293b;
+            --bg-input: #334155;
+            --bg-nav: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #64748b;
+            --border-color: #334155;
+            --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.5);
+            --chart-bg: #1e293b;
+            --chart-text: #e2e8f0;
+            --btn-group-bg: #334155;
+            --btn-group-text: #cbd5e1;
+            --card-subtitle: #94a3b8;
+        }
+
+        body {
+            background: var(--bg-body);
+            color: var(--text-primary);
+            min-height: 100vh;
+            transition: background var(--transition), color var(--transition);
+            padding-bottom: 80px;
+            overflow-x: hidden;
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-body);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent);
+            border-radius: 8px;
+        }
+
+        /* ===== NAVIGATION ===== */
+        .nav-bottom {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--bg-nav);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 6px 0 env(safe-area-inset-bottom, 6px) 0;
+            z-index: 999;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.03);
+            transition: background var(--transition), border var(--transition);
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            padding: 4px 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 10px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: color var(--transition), transform 0.15s;
+            position: relative;
+            min-width: 48px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .nav-item svg {
+            width: 24px;
+            height: 24px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            transition: stroke var(--transition);
+        }
+        .nav-item.active {
+            color: var(--accent);
+        }
+        .nav-item.active svg {
+            stroke: var(--accent);
+        }
+        .nav-item:active {
+            transform: scale(0.92);
+        }
+
+        /* ===== PAGE CONTAINER ===== */
+        .page {
+            display: none;
+            padding: 16px 16px 20px;
+            max-width: 480px;
+            margin: 0 auto;
+            animation: fadeUp 0.35s ease;
+        }
+        .page.active {
+            display: block;
+        }
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ===== CARDS ===== */
+        .card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 18px 16px;
+            box-shadow: var(--shadow);
+            margin-bottom: 16px;
+            transition: background var(--transition), box-shadow var(--transition);
+            border: 1px solid var(--border-color);
+        }
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title .sub {
+            font-weight: 400;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .card-title svg {
+            width: 18px;
+            height: 18px;
+            stroke: var(--text-secondary);
+            stroke-width: 2;
+        }
+
+        /* ===== TYPOGRAPHY ===== */
+        .balance-large {
+            font-size: 36px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+            color: var(--text-primary);
+        }
+        .balance-large .currency {
+            font-size: 22px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-right: 2px;
+        }
+        .balance-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .balance-label svg {
+            width: 18px;
+            height: 18px;
+            stroke: var(--text-secondary);
+            stroke-width: 2;
+        }
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 8px 4px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            transition: background var(--transition);
+        }
+        .stat-item .num {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .stat-item .label {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .stat-item.income .num {
+            color: var(--green);
+        }
+        .stat-item.expense .num {
+            color: var(--red);
+        }
+        .stat-item.balance .num {
+            color: var(--accent);
+        }
+
+        /* ===== BUDGET PROGRESS ===== */
+        .budget-wrap {
+            margin-top: 12px;
+        }
+        .budget-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-input);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+        .budget-bar .fill {
+            height: 100%;
+            border-radius: 12px;
+            background: linear-gradient(90deg, var(--green), var(--accent));
+            transition: width 0.6s ease;
+        }
+        .budget-bar .fill.warning {
+            background: linear-gradient(90deg, var(--gold), var(--red));
+        }
+        .budget-text {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* ===== FORMS ===== */
+        .form-group {
+            margin-bottom: 14px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-size: 15px;
+            transition: border var(--transition), background var(--transition), color var(--transition);
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+        .form-group textarea {
+            resize: vertical;
+            min-height: 50px;
+            font-family: inherit;
+        }
+        .form-group select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2394a3b8' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 40px;
+            cursor: pointer;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background var(--transition), transform 0.15s, box-shadow var(--transition);
+            -webkit-tap-highlight-color: transparent;
+            width: 100%;
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: var(--accent-dark);
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.3);
+        }
+        .btn-success {
+            background: var(--green);
+            color: #fff;
+        }
+        .btn-success:hover {
+            background: #059669;
+        }
+        .btn-danger {
+            background: var(--red);
+            color: #fff;
+        }
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+        .btn-outline:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 13px;
+            width: auto;
+        }
+        .btn-block {
+            width: 100%;
+        }
+
+        /* ===== TRANSACTION LIST ===== */
+        .tx-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .tx-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            transition: background var(--transition);
+            gap: 10px;
+        }
+        .tx-item .left {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+        .tx-item .left .cat {
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--text-primary);
+        }
+        .tx-item .left .desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .tx-item .right {
+            text-align: right;
+            flex-shrink: 0;
+        }
+        .tx-item .right .amt {
+            font-weight: 700;
+            font-size: 15px;
+        }
+        .tx-item .right .amt.income {
+            color: var(--green);
+        }
+        .tx-item .right .amt.expense {
+            color: var(--red);
+        }
+        .tx-item .right .date {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .tx-item .del-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 18px;
+            padding: 0 4px;
+            transition: color var(--transition), transform 0.15s;
+            line-height: 1;
+        }
+        .tx-item .del-btn:hover {
+            color: var(--red);
+            transform: scale(1.2);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 10px;
+            color: var(--text-muted);
+        }
+        .empty-state .icon {
+            display: block;
+            margin-bottom: 8px;
+        }
+        .empty-state .icon svg {
+            width: 48px;
+            height: 48px;
+            stroke: var(--text-muted);
+            stroke-width: 1.5;
+        }
+
+        /* ===== ASSETS ===== */
+        .asset-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            margin-bottom: 8px;
+            gap: 10px;
+            transition: background var(--transition);
+        }
+        .asset-item .name {
+            font-weight: 600;
+            font-size: 14px;
+            flex: 1;
+            min-width: 0;
+        }
+        .asset-item .input-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .asset-item .input-wrap input {
+            width: 100px;
+            padding: 6px 10px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-weight: 600;
+            text-align: right;
+            transition: border var(--transition), background var(--transition);
+            outline: none;
+        }
+        .asset-item .input-wrap input:focus {
+            border-color: var(--accent);
+        }
+        .asset-item .input-wrap .currency-symbol {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+        .asset-item .pct {
+            font-size: 12px;
+            color: var(--text-muted);
+            min-width: 44px;
+            text-align: right;
+        }
+
+        .asset-total {
+            text-align: center;
+            padding: 12px;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--accent);
+            border-top: 1px solid var(--border-color);
+            margin-top: 8px;
+        }
+
+        /* ===== CHART WRAP ===== */
+        .chart-wrap {
+            width: 100%;
+            height: 220px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+        }
+        .chart-wrap.tall {
+            height: 300px;
+        }
+        .chart-wrap.full {
+            height: 380px;
+        }
+
+        /* ===== STATISTIK PAGE - STYLING PRESISI KOPERASI/PORTOFOLIO ===== */
+        .page-header-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 18px;
+            color: var(--text-primary);
+            letter-spacing: -0.3px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 22px 20px;
+            box-shadow: var(--shadow);
+            margin-bottom: 16px;
+            border: 1px solid var(--border-color);
+            transition: background var(--transition), border var(--transition);
+        }
+
+        .stat-card .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .stat-card .card-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 0;
+        }
+
+        .stat-card .btn-group {
+            background: var(--btn-group-bg);
+            padding: 3px;
+            border-radius: 8px;
+            display: flex;
+            gap: 2px;
+            flex-wrap: nowrap;
+        }
+
+        .stat-card .btn-group button {
+            border: none;
+            background: transparent;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--btn-group-text);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+
+        .stat-card .btn-group button.active {
+            background: #ffffff;
+            color: #000000;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+            font-weight: 600;
+        }
+
+        [data-theme="dark"] .stat-card .btn-group button.active {
+            background: #1e293b;
+            color: #ffffff;
+        }
+
+        .stat-card .subtitle {
+            font-size: 13px;
+            color: var(--card-subtitle);
+            margin: 4px 0 16px 0;
+            line-height: 1.5;
+        }
+
+        .stat-card .chart-sublabel {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .stat-card .chart-container {
+            position: relative;
+            min-height: 380px;
+            width: 100%;
+        }
+
+        /* ===== SETTINGS ===== */
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .setting-row:last-child {
+            border-bottom: none;
+        }
+        .setting-row .left {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .setting-row .left .label {
+            font-weight: 500;
+            font-size: 14px;
+        }
+        .setting-row .left .desc {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* ===== TOGGLE SWITCH ===== */
+        .toggle {
+            width: 48px;
+            height: 28px;
+            background: var(--border-color);
+            border-radius: 20px;
+            position: relative;
+            cursor: pointer;
+            transition: background var(--transition);
+            flex-shrink: 0;
+            border: none;
+            padding: 0;
+        }
+        .toggle.active {
+            background: var(--accent);
+        }
+        .toggle .knob {
+            width: 22px;
+            height: 22px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            transition: transform var(--transition);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+        }
+        .toggle.active .knob {
+            transform: translateX(20px);
+        }
+
+        /* ===== UTILITIES ===== */
+        .text-center {
+            text-align: center;
+        }
+        .text-muted {
+            color: var(--text-muted);
+        }
+        .mt-8 {
+            margin-top: 8px;
+        }
+        .mt-12 {
+            margin-top: 12px;
+        }
+        .mt-16 {
+            margin-top: 16px;
+        }
+        .mb-8 {
+            margin-bottom: 8px;
+        }
+        .mb-12 {
+            margin-bottom: 12px;
+        }
+        .gap-8 {
+            gap: 8px;
+        }
+        .flex {
+            display: flex;
+        }
+        .flex-between {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .flex-center {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gap-6 {
+            gap: 6px;
+        }
+        .gap-10 {
+            gap: 10px;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--bg-input);
+            color: var(--text-secondary);
+        }
+        .tag.income {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        .tag.expense {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        [data-theme="dark"] .tag.income {
+            background: #064e3b;
+            color: #34d399;
+        }
+        [data-theme="dark"] .tag.expense {
+            background: #7f1d1d;
+            color: #f87171;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 12px 0;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 400px) {
+            .balance-large {
+                font-size: 28px;
+            }
+            .stat-grid {
+                grid-template-columns: 1fr 1fr 1fr;
+                gap: 6px;
+            }
+            .stat-item .num {
+                font-size: 15px;
+            }
+            .form-row {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+            .nav-item {
+                padding: 2px 6px;
+                font-size: 9px;
+                min-width: 36px;
+            }
+            .nav-item svg {
+                width: 20px;
+                height: 20px;
+            }
+            .asset-item .input-wrap input {
+                width: 72px;
+                font-size: 12px;
+            }
+            .page {
+                padding: 12px 10px 20px;
+            }
+            .card {
+                padding: 14px 12px;
+            }
+            .stat-card .card-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .stat-card .btn-group {
+                width: 100%;
+                justify-content: flex-start;
+            }
+            .stat-card .btn-group button {
+                padding: 4px 10px;
+                font-size: 11px;
+                flex: 1;
+                text-align: center;
+            }
+            .stat-card .chart-container {
+                min-height: 320px;
+            }
+        }
+
+        @media (min-width: 600px) {
+            .page {
+                max-width: 560px;
+            }
+            .nav-bottom {
+                max-width: 600px;
+                left: 50%;
+                transform: translateX(-50%);
+                border-radius: 20px 20px 0 0;
+            }
+            .stat-card .chart-container {
+                min-height: 400px;
+            }
+        }
+
+        /* ===== DANGER ZONE ===== */
+        .danger-zone {
+            border: 1.5px solid var(--red);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-top: 12px;
+        }
+        .danger-zone .title {
+            color: var(--red);
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            padding: 12px 24px;
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border-color);
+            font-weight: 500;
+            font-size: 14px;
+            z-index: 9999;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+            max-width: 90%;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+        .toast.success {
+            border-color: var(--green);
+        }
+        .toast.error {
+            border-color: var(--red);
+        }
+        .toast.warning {
+            border-color: var(--gold);
+        }
+
+        .asset-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== TOAST ===== -->
+    <div id="toast" class="toast"></div>
+
+    <!-- ===== PAGE: INDEX ===== -->
+    <section id="page-index" class="page active">
+        <div class="card">
+            <div class="balance-label">
+                <svg viewBox="0 0 24 24"><path d="M3 10H2M3 10L4 9M3 10L2 11M21 10H22M21 10L20 9M21 10L22 11M12 3V2M12 3L11 4M12 3L13 4M12 21V22M12 21L11 20M12 21L13 20M4 5L3 4M4 5L5 4M20 5L21 4M20 5L19 4M18 8H6C4.89543 8 4 8.89543 4 10V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V10C20 8.89543 19.1046 8 18 8Z"/><circle cx="12" cy="14" r="2"/></svg>
+                Total Saldo
+            </div>
+            <div class="balance-large" id="totalBalance">Rp0</div>
+            <div class="stat-grid">
+                <div class="stat-item income">
+                    <div class="num" id="totalIncome">Rp0</div>
+                    <div class="label">Pemasukan</div>
+                </div>
+                <div class="stat-item expense">
+                    <div class="num" id="totalExpense">Rp0</div>
+                    <div class="label">Pengeluaran</div>
+                </div>
+                <div class="stat-item balance">
+                    <div class="num" id="txCount">0</div>
+                    <div class="label">Transaksi</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24"><path d="M12 2L2 7L12 12L22 7L12 2Z"/><path d="M2 17L12 22L22 17"/><path d="M2 12L12 17L22 12"/></svg>
+                Anggaran
+            </div>
+            <div class="flex-between">
+                <span style="font-size:13px;font-weight:600;" id="budgetDisplay">Rp0 / Rp0</span>
+            </div>
+            <div class="budget-wrap">
+                <div class="budget-bar">
+                    <div class="fill" id="budgetFill" style="width:0%;"></div>
+                </div>
+                <div class="budget-text">
+                    <span id="budgetUsed">Rp0</span>
+                    <span id="budgetRemain">Rp0 tersisa</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="flex-between">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24"><path d="M12 8v4l3 3M12 2a10 10 0 100 20 10 10 0 000-20z"/></svg>
+                    Transaksi Terbaru
+                </span>
+                <button class="btn btn-sm btn-outline" onclick="navigateTo('pemasukan')">Lihat Semua</button>
+            </div>
+            <div id="recentTx" class="tx-list">
+                <div class="empty-state">
+                    <span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" ry="2"/><line x1="8" y1="21" x2="8" y2="15"/><line x1="16" y1="21" x2="16" y2="15"/><line x1="2" y1="9" x2="22" y2="9"/></svg></span>
+                    Belum ada transaksi
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== PAGE: PEMASUKAN ===== -->
+    <section id="page-pemasukan" class="page">
+        <div class="card">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24"><path d="M12 22V12M12 12L8 16M12 12L16 16M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
+                Tambah Pemasukan
+            </div>
+            <form id="incomeForm" onsubmit="addIncome(event)">
+                <div class="form-group">
+                    <label>Jumlah (Rp)</label>
+                    <input type="number" id="incomeAmount" placeholder="0" min="0" step="1" required />
+                </div>
+                <div class="form-group">
+                    <label>Sumber / Aset</label>
+                    <select id="incomeAsset" required></select>
+                    <div class="asset-hint">Pilih aset tujuan pemasukan ini</div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tanggal</label>
+                        <input type="date" id="incomeDate" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Kategori (opsional)</label>
+                        <input type="text" id="incomeCategory" placeholder="Misal: Gaji, Bonus" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Deskripsi (opsional)</label>
+                    <input type="text" id="incomeDesc" placeholder="Catatan tambahan..." />
+                </div>
+                <button type="submit" class="btn btn-success">Tambah Pemasukan</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="flex-between">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+                    Riwayat Pemasukan
+                </span>
+                <span style="font-size:13px;font-weight:600;color:var(--green);" id="incomeTotalDisplay">Rp0</span>
+            </div>
+            <div id="incomeList" class="tx-list mt-8">
+                <div class="empty-state">
+                    <span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" ry="2"/><line x1="8" y1="21" x2="8" y2="15"/><line x1="16" y1="21" x2="16" y2="15"/><line x1="2" y1="9" x2="22" y2="9"/></svg></span>
+                    Belum ada pemasukan
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== PAGE: PENGELUARAN ===== -->
+    <section id="page-pengeluaran" class="page">
+        <div class="card">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24"><path d="M12 2V12M12 12L8 8M12 12L16 8M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
+                Tambah Pengeluaran
+            </div>
+            <form id="expenseForm" onsubmit="addExpense(event)">
+                <div class="form-group">
+                    <label>Jumlah (Rp)</label>
+                    <input type="number" id="expenseAmount" placeholder="0" min="0" step="1" required />
+                </div>
+                <div class="form-group">
+                    <label>Kategori (Aset yang digunakan)</label>
+                    <select id="expenseCategory" required></select>
+                    <div class="asset-hint">Pilih aset yang akan berkurang saldonya</div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Tanggal</label>
+                        <input type="date" id="expenseDate" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Label (opsional)</label>
+                        <input type="text" id="expenseLabel" placeholder="Misal: Makanan, Transport" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Deskripsi (opsional)</label>
+                    <input type="text" id="expenseDesc" placeholder="Catatan tambahan..." />
+                </div>
+                <button type="submit" class="btn btn-danger">Tambah Pengeluaran</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="flex-between">
+                <span class="card-title">
+                    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+                    Riwayat Pengeluaran
+                </span>
+                <span style="font-size:13px;font-weight:600;color:var(--red);" id="expenseTotalDisplay">Rp0</span>
+            </div>
+            <div id="expenseList" class="tx-list mt-8">
+                <div class="empty-state">
+                    <span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" ry="2"/><line x1="8" y1="21" x2="8" y2="15"/><line x1="16" y1="21" x2="16" y2="15"/><line x1="2" y1="9" x2="22" y2="9"/></svg></span>
+                    Belum ada pengeluaran
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== PAGE: STATISTIK ===== -->
+    <section id="page-statistik" class="page">
+        <h1 class="page-header-title">Statistik & Kenaikan Portofolio</h1>
+
+        <div class="stat-card">
+            <div class="card-header">
+                <div class="card-title">GRAFIK CANDLESTICK PERGERAKAN PORTOFOLIO</div>
+                <div class="btn-group" id="candleBtnGroup">
+                    <button class="active" data-range="7">Harian</button>
+                    <button data-range="30">Mingguan</button>
+                    <button data-range="90">Bulanan</button>
+                    <button data-range="365">Tahunan</button>
+                </div>
+            </div>
+            
+            <div class="subtitle">
+                Candlestick hijau menunjukkan kenaikan nilai total aset, merah menunjukkan penurunan (karena pengeluaran/revisi).
+            </div>
+
+            <div class="chart-sublabel" id="chartSubLabel">Grafik Portofolio (DAILY)</div>
+
+            <div class="chart-container">
+                <div id="candlestickApexChart"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== PAGE: ASET ===== -->
+    <section id="page-aset" class="page">
+        <div class="card">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24"><path d="M12 2L2 7L12 12L22 7L12 2Z"/><path d="M2 17L12 22L22 17"/><path d="M2 12L12 17L22 12"/></svg>
+                Distribusi Aset
+            </div>
+            <div class="chart-wrap" id="pieChart" style="height:220px;"></div>
+            <div class="asset-total" id="assetTotalDisplay">Total: Rp0</div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+                Daftar Aset <span class="sub">(klik angka untuk edit)</span>
+            </div>
+            <div id="assetList"></div>
+            <button class="btn btn-outline btn-sm mt-12" onclick="addNewAsset()">+ Tambah Aset Baru</button>
+        </div>
+    </section>
+
+    <!-- ===== PAGE: PENGATURAN ===== -->
+    <section id="page-pengaturan" class="page">
+        <div class="card">
+            <div class="card-title">
+                <svg viewBox="0 0 24 24"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+                Pengaturan
+            </div>
+
+            <div class="setting-row">
+                <div class="left">
+                    <span class="label">Mode Gelap</span>
+                    <span class="desc">Tampilan gelap untuk kenyamanan mata</span>
+                </div>
+                <button class="toggle" id="darkToggle" onclick="toggleDarkMode()">
+                    <span class="knob"></span>
+                </button>
+            </div>
+
+            <div class="setting-row">
+                <div class="left">
+                    <span class="label">Batas Anggaran</span>
+                    <span class="desc">Batas pengeluaran bulanan (Rp)</span>
+                </div>
+                <input type="number" id="budgetInput" style="width:120px;padding:6px 10px;border:1.5px solid var(--border-color);border-radius:8px;background:var(--bg-input);color:var(--text-primary);font-size:14px;text-align:right;" />
+            </div>
+
+            <div class="setting-row">
+                <div class="left">
+                    <span class="label">Reset Data Portofolio</span>
+                    <span class="desc">Hapus semua riwayat portofolio (transaksi tetap)</span>
+                </div>
+                <button class="btn btn-sm btn-outline" onclick="resetPortfolioHistory()">Reset</button>
+            </div>
+        </div>
+
+        <div class="danger-zone">
+            <div class="title">Zona Bahaya</div>
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Tindakan ini akan menghapus SEMUA data transaksi, aset, dan pengaturan. Tidak dapat dibatalkan!</p>
+            <button class="btn btn-danger" onclick="deleteAllData()">Hapus Semua Data</button>
+        </div>
+
+        <div class="card mt-16">
+            <div style="font-size:12px;color:var(--text-muted);text-align:center;">
+                Cash Flow Manager v1.0 &bull; Data tersimpan di lokal peramban Anda
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== NAVIGATION ===== -->
+    <nav class="nav-bottom" id="mainNav">
+        <button class="nav-item active" data-page="index" onclick="navigateTo('index')">
+            <svg viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1"/></svg>
+            <span>Beranda</span>
+        </button>
+        <button class="nav-item" data-page="pemasukan" onclick="navigateTo('pemasukan')">
+            <svg viewBox="0 0 24 24"><path d="M12 22V12M12 12L8 16M12 12L16 16M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
+            <span>Pemasukan</span>
+        </button>
+        <button class="nav-item" data-page="pengeluaran" onclick="navigateTo('pengeluaran')">
+            <svg viewBox="0 0 24 24"><path d="M12 2V12M12 12L8 8M12 12L16 8M22 12A10 10 0 112 12a10 10 0 0120 0z"/></svg>
+            <span>Pengeluaran</span>
+        </button>
+        <button class="nav-item" data-page="statistik" onclick="navigateTo('statistik')">
+            <svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20V14"/></svg>
+            <span>Statistik</span>
+        </button>
+        <button class="nav-item" data-page="aset" onclick="navigateTo('aset')">
+            <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+            <span>Aset</span>
+        </button>
+        <button class="nav-item" data-page="pengaturan" onclick="navigateTo('pengaturan')">
+            <svg viewBox="0 0 24 24"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Pengaturan</span>
+        </button>
+    </nav>
+
+    <script>
+        // ============================================================
+        //  DATA LAYER
+        // ============================================================
+        const STORAGE_KEY = 'cashflow_data';
+
+        function getDefaultData() {
+            return {
+                transactions: [],
+                assets: {
+                    'TikTok Affiliate': 1000000,
+                    'Dana': 40000,
+                    'Bitcoin': 250000,
+                    'XRP': 135000
+                },
+                settings: {
+                    darkMode: false,
+                    budgetLimit: 5000000
+                },
+                portfolioHistory: []
+            };
+        }
+
+        let data = loadData();
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (!parsed.transactions) parsed.transactions = [];
+                    if (!parsed.assets) parsed.assets = getDefaultData().assets;
+                    if (!parsed.settings) parsed.settings = getDefaultData().settings;
+                    if (!parsed.portfolioHistory) parsed.portfolioHistory = [];
+                    return parsed;
+                }
+            } catch (e) { console.warn('Load data error', e); }
+            return getDefaultData();
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch (e) { console.warn('Save error', e); }
+            renderAll();
+        }
+
+        // ============================================================
+        //  HELPERS
+        // ============================================================
+        function formatRupiah(num) {
+            if (num === undefined || num === null) num = 0;
+            const n = Number(num);
+            if (isNaN(n)) return 'Rp0';
+            if (n >= 1e9) return 'Rp' + (n / 1e9).toFixed(1) + 'M';
+            if (n >= 1e6) return 'Rp' + (n / 1e6).toFixed(1) + 'Jt';
+            return 'Rp' + Math.round(n).toLocaleString('id-ID');
+        }
+
+        function formatRupiahFull(num) {
+            if (num === undefined || num === null) num = 0;
+            const n = Number(num);
+            if (isNaN(n)) return 'Rp0';
+            return 'Rp' + Math.round(n).toLocaleString('id-ID');
+        }
+
+        function getToday() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        function getTotalBalance() {
+            let total = 0;
+            for (const key in data.assets) {
+                total += Number(data.assets[key] || 0);
+            }
+            return total;
+        }
+
+        function getIncomeTotal() {
+            return data.transactions.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+        }
+
+        function getExpenseTotal() {
+            return data.transactions.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+        }
+
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        }
+
+        function getAssetNames() {
+            return Object.keys(data.assets);
+        }
+
+        // ============================================================
+        //  PORTFOLIO HISTORY
+        // ============================================================
+        function recordPortfolioSnapshot(date) {
+            const total = getTotalBalance();
+            const existing = data.portfolioHistory.find(h => h.date === date);
+            if (existing) {
+                existing.close = total;
+                if (total > existing.high) existing.high = total;
+                if (total < existing.low) existing.low = total;
+            } else {
+                const sorted = [...data.portfolioHistory].sort((a, b) => a.date.localeCompare(b.date));
+                let prevClose = total;
+                if (sorted.length > 0) {
+                    prevClose = sorted[sorted.length - 1].close;
+                }
+                data.portfolioHistory.push({
+                    date: date,
+                    open: prevClose,
+                    high: Math.max(prevClose, total),
+                    low: Math.min(prevClose, total),
+                    close: total
+                });
+            }
+            data.portfolioHistory.sort((a, b) => a.date.localeCompare(b.date));
+            saveData();
+        }
+
+        function rebuildPortfolioHistory() {
+            const dates = [...new Set(data.transactions.map(t => t.date))].sort();
+            if (dates.length === 0) {
+                data.portfolioHistory = [];
+                saveData();
+                return;
+            }
+            const newHistory = [];
+            let runningTotal = 0;
+            for (const date of dates) {
+                const dayTxs = data.transactions.filter(t => t.date === date);
+                let dayTotal = 0;
+                for (const tx of dayTxs) {
+                    if (tx.type === 'income') dayTotal += Number(tx.amount);
+                    else dayTotal -= Number(tx.amount);
+                }
+                runningTotal += dayTotal;
+                let open = runningTotal;
+                let high = runningTotal;
+                let low = runningTotal;
+                const prev = newHistory[newHistory.length - 1];
+                if (prev) {
+                    open = prev.close;
+                    high = Math.max(open, runningTotal);
+                    low = Math.min(open, runningTotal);
+                }
+                newHistory.push({
+                    date: date,
+                    open: open,
+                    high: high,
+                    low: low,
+                    close: runningTotal
+                });
+            }
+            data.portfolioHistory = newHistory;
+            saveData();
+        }
+
+        // ============================================================
+        //  TRANSACTIONS
+        // ============================================================
+        function addIncome(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('incomeAmount').value);
+            const asset = document.getElementById('incomeAsset').value;
+            const date = document.getElementById('incomeDate').value;
+            const category = document.getElementById('incomeCategory').value.trim() || asset;
+            const desc = document.getElementById('incomeDesc').value.trim();
+
+            if (!amount || amount <= 0) return toast('Masukkan jumlah yang valid', 'error');
+            if (!date) return toast('Pilih tanggal', 'error');
+
+            data.transactions.push({
+                id: generateId(),
+                type: 'income',
+                amount: amount,
+                category: category,
+                date: date,
+                description: desc,
+                asset: asset
+            });
+
+            if (!data.assets[asset]) data.assets[asset] = 0;
+            data.assets[asset] = (Number(data.assets[asset]) || 0) + amount;
+
+            recordPortfolioSnapshot(date);
+
+            document.getElementById('incomeAmount').value = '';
+            document.getElementById('incomeCategory').value = '';
+            document.getElementById('incomeDesc').value = '';
+            document.getElementById('incomeDate').value = getToday();
+
+            toast('Pemasukan berhasil ditambahkan!', 'success');
+            saveData();
+        }
+
+        function addExpense(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('expenseAmount').value);
+            const asset = document.getElementById('expenseCategory').value;
+            const date = document.getElementById('expenseDate').value;
+            const label = document.getElementById('expenseLabel').value.trim();
+            const desc = document.getElementById('expenseDesc').value.trim();
+
+            if (!amount || amount <= 0) return toast('Masukkan jumlah yang valid', 'error');
+            if (!asset) return toast('Pilih aset yang digunakan', 'error');
+            if (!date) return toast('Pilih tanggal', 'error');
+
+            if (!data.assets[asset]) {
+                return toast('Aset tidak ditemukan!', 'error');
+            }
+
+            const currentBalance = Number(data.assets[asset]) || 0;
+            if (currentBalance < amount) {
+                return toast(`Saldo ${asset} tidak mencukupi! (${formatRupiahFull(currentBalance)})`, 'warning');
+            }
+
+            const budgetLimit = Number(data.settings.budgetLimit) || 0;
+            const expenseTotal = getExpenseTotal() + amount;
+            if (budgetLimit > 0 && expenseTotal > budgetLimit) {
+                toast('Melewati batas anggaran!', 'warning');
+            }
+
+            const category = label || asset;
+
+            data.transactions.push({
+                id: generateId(),
+                type: 'expense',
+                amount: amount,
+                category: category,
+                date: date,
+                description: desc || `Pengeluaran dari ${asset}`,
+                asset: asset
+            });
+
+            data.assets[asset] = Math.max(0, (Number(data.assets[asset]) || 0) - amount);
+
+            recordPortfolioSnapshot(date);
+
+            document.getElementById('expenseAmount').value = '';
+            document.getElementById('expenseCategory').value = '';
+            document.getElementById('expenseLabel').value = '';
+            document.getElementById('expenseDesc').value = '';
+            document.getElementById('expenseDate').value = getToday();
+
+            toast(`Pengeluaran dari ${asset} berhasil dicatat!`, 'success');
+            saveData();
+        }
+
+        function deleteTransaction(id) {
+            if (!confirm('Hapus transaksi ini?')) return;
+            const tx = data.transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            if (tx.type === 'income' && tx.asset && data.assets[tx.asset] !== undefined) {
+                data.assets[tx.asset] = Math.max(0, (Number(data.assets[tx.asset]) || 0) - Number(tx.amount));
+            }
+            if (tx.type === 'expense' && tx.asset && data.assets[tx.asset] !== undefined) {
+                data.assets[tx.asset] = (Number(data.assets[tx.asset]) || 0) + Number(tx.amount);
+            }
+
+            data.transactions = data.transactions.filter(t => t.id !== id);
+            rebuildPortfolioHistory();
+            saveData();
+            toast('Transaksi dihapus', 'warning');
+        }
+
+        // ============================================================
+        //  ASSETS
+        // ============================================================
+        function updateAsset(name, value) {
+            const num = parseFloat(value);
+            if (isNaN(num) || num < 0) return toast('Masukkan angka yang valid', 'error');
+            data.assets[name] = num;
+            recordPortfolioSnapshot(getToday());
+            saveData();
+            toast('Aset diperbarui', 'success');
+        }
+
+        function addNewAsset() {
+            const name = prompt('Masukkan nama aset baru:');
+            if (!name || name.trim() === '') return;
+            const trimmed = name.trim();
+            if (data.assets[trimmed] !== undefined) {
+                return toast('Aset sudah ada', 'warning');
+            }
+            data.assets[trimmed] = 0;
+            recordPortfolioSnapshot(getToday());
+            saveData();
+            toast('Aset baru ditambahkan', 'success');
+        }
+
+        function deleteAsset(name) {
+            if (!confirm(`Hapus aset "${name}"?`)) return;
+            delete data.assets[name];
+            recordPortfolioSnapshot(getToday());
+            saveData();
+            toast('Aset dihapus', 'warning');
+        }
+
+        // ============================================================
+        //  SETTINGS
+        // ============================================================
+        function toggleDarkMode() {
+            data.settings.darkMode = !data.settings.darkMode;
+            applyTheme();
+            saveData();
+        }
+
+        function applyTheme() {
+            const isDark = data.settings.darkMode;
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            const toggle = document.getElementById('darkToggle');
+            if (toggle) toggle.classList.toggle('active', isDark);
+            if (typeof renderStatistics === 'function' && currentPage === 'statistik') {
+                renderStatistics();
+            }
+        }
+
+        function deleteAllData() {
+            if (!confirm('Yakin ingin menghapus SEMUA data? Tindakan ini tidak dapat dibatalkan!')) return;
+            if (!confirm('Ketik "hapus" untuk konfirmasi:')) return;
+            data = getDefaultData();
+            saveData();
+            toast('Semua data telah dihapus', 'error');
+        }
+
+        function resetPortfolioHistory() {
+            if (!confirm('Reset riwayat portofolio? Data transaksi tetap ada.')) return;
+            data.portfolioHistory = [];
+            rebuildPortfolioHistory();
+            saveData();
+            toast('Riwayat portofolio direset', 'warning');
+        }
+
+        // ============================================================
+        //  NAVIGATION
+        // ============================================================
+        let currentPage = 'index';
+        const pageMap = {
+            'index': 'page-index',
+            'pemasukan': 'page-pemasukan',
+            'pengeluaran': 'page-pengeluaran',
+            'statistik': 'page-statistik',
+            'aset': 'page-aset',
+            'pengaturan': 'page-pengaturan'
+        };
+
+        function navigateTo(page) {
+            currentPage = page;
+            document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(pageMap[page]);
+            if (target) target.classList.add('active');
+
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.toggle('active', el.dataset.page === page);
+            });
+
+            if (page === 'statistik') {
+                renderStatistics();
+            }
+            if (page === 'aset') renderAssets();
+            if (page === 'pemasukan') renderIncome();
+            if (page === 'pengeluaran') renderExpense();
+            if (page === 'index') renderIndex();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ============================================================
+        //  RENDER FUNCTIONS
+        // ============================================================
+        function renderAll() {
+            renderIndex();
+            renderIncome();
+            renderExpense();
+            renderAssets();
+            applyTheme();
+            populateAssetDropdowns();
+
+            const budgetInput = document.getElementById('budgetInput');
+            if (budgetInput) {
+                budgetInput.value = data.settings.budgetLimit || 0;
+                budgetInput.onchange = function() {
+                    const val = parseFloat(this.value);
+                    if (!isNaN(val) && val >= 0) {
+                        data.settings.budgetLimit = val;
+                        saveData();
+                        toast('Batas anggaran diperbarui', 'success');
+                    }
+                };
+            }
+            const dateInputs = ['incomeDate', 'expenseDate'];
+            dateInputs.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && !el.value) el.value = getToday();
+            });
+
+            if (currentPage === 'statistik') {
+                renderStatistics();
+            }
+        }
+
+        function populateAssetDropdowns() {
+            const assetNames = getAssetNames();
+            const incomeSelect = document.getElementById('incomeAsset');
+            const expenseSelect = document.getElementById('expenseCategory');
+
+            const prevIncome = incomeSelect.value;
+            const prevExpense = expenseSelect.value;
+
+            incomeSelect.innerHTML = '';
+            expenseSelect.innerHTML = '';
+
+            if (assetNames.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = '-- Tidak ada aset --';
+                incomeSelect.appendChild(opt);
+                expenseSelect.appendChild(opt);
+                return;
+            }
+
+            assetNames.forEach(name => {
+                const opt1 = document.createElement('option');
+                opt1.value = name;
+                opt1.textContent = name;
+                incomeSelect.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = name;
+                opt2.textContent = name;
+                expenseSelect.appendChild(opt2);
+            });
+
+            if (prevIncome && assetNames.includes(prevIncome)) {
+                incomeSelect.value = prevIncome;
+            } else if (assetNames.length > 0) {
+                incomeSelect.value = assetNames[0];
+            }
+
+            if (prevExpense && assetNames.includes(prevExpense)) {
+                expenseSelect.value = prevExpense;
+            } else if (assetNames.length > 0) {
+                expenseSelect.value = assetNames[0];
+            }
+        }
+
+        function renderIndex() {
+            const total = getTotalBalance();
+            const income = getIncomeTotal();
+            const expense = getExpenseTotal();
+            const count = data.transactions.length;
+
+            document.getElementById('totalBalance').innerHTML =
+                `<span class="currency">Rp</span>${Math.round(total).toLocaleString('id-ID')}`;
+            document.getElementById('totalIncome').textContent = formatRupiahFull(income);
+            document.getElementById('totalExpense').textContent = formatRupiahFull(expense);
+            document.getElementById('txCount').textContent = count;
+
+            const budgetLimit = Number(data.settings.budgetLimit) || 0;
+            const used = expense;
+            const remain = Math.max(0, budgetLimit - used);
+            const pct = budgetLimit > 0 ? Math.min(100, (used / budgetLimit) * 100) : 0;
+            document.getElementById('budgetDisplay').textContent =
+                `${formatRupiahFull(used)} / ${formatRupiahFull(budgetLimit)}`;
+            document.getElementById('budgetUsed').textContent = formatRupiahFull(used);
+            document.getElementById('budgetRemain').textContent = budgetLimit > 0 ? `${formatRupiahFull(remain)} tersisa` :
+                'Tidak ada batas';
+            const fill = document.getElementById('budgetFill');
+            fill.style.width = pct + '%';
+            fill.classList.toggle('warning', pct > 80);
+
+            const recent = [...data.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+            const container = document.getElementById('recentTx');
+            if (recent.length === 0) {
+                container.innerHTML =
+                    `<div class="empty-state"><span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" ry="2"/><line x1="8" y1="21" x2="8" y2="15"/><line x1="16" y1="21" x2="16" y2="15"/><line x1="2" y1="9" x2="22" y2="9"/></svg></span>Belum ada transaksi</div>`;
+            } else {
+                container.innerHTML = recent.map(tx => `
+                    <div class="tx-item">
+                        <div class="left">
+                            <div class="cat">${tx.category} ${tx.asset ? '· ' + tx.asset : ''}</div>
+                            <div class="desc">${tx.description || '—'}</div>
+                        </div>
+                        <div class="right">
+                            <div class="amt ${tx.type}">${tx.type === 'income' ? '+' : '-'} ${formatRupiahFull(tx.amount)}</div>
+                            <div class="date">${tx.date}</div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderIncome() {
+            const incomes = data.transactions.filter(t => t.type === 'income').sort((a, b) => b.date.localeCompare(a
+            .date) || b.id.localeCompare(a.id));
+            const total = incomes.reduce((s, t) => s + Number(t.amount), 0);
+            document.getElementById('incomeTotalDisplay').textContent = formatRupiahFull(total);
+
+            const container = document.getElementById('incomeList');
+            if (incomes.length === 0) {
+                container.innerHTML =
+                    `<div class="empty-state"><span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" ry="2"/><line x1="8" y1="21" x2="8" y2="15"/><line x1="16" y1="21" x2="16" y2="15"/><line x1="2" y1="9" x2="22" y2="9"/></svg></span>Belum ada pemasukan</div>`;
+            } else {
+                container.innerHTML = incomes.map(tx => `
+                    <div class="tx-item">
+                        <div class="left">
+                            <div class="cat">${tx.category} ${tx.asset ? '· ' + tx.asset : ''}</div>
+                            <div class="desc">${tx.description || '—'}</div>
+                        </div>
+                        <div class="right">
+                            <div class="amt income">+ ${formatRupiahFull(tx.amount)}</div>
+                            <div class="date">${tx.date}</div>
+                            <button class="del-btn" onclick="deleteTransaction('${tx.id}')">✕</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderExpense() {
+            const expenses = data.transactions.filter(t => t.type === 'expense').sort((a, b) => b.date.localeCompare(a
+            .date) || b.id.localeCompare(a.id));
+            const total = expenses.reduce((s, t) => s + Number(t.amount), 0);
+            document.getElementById('expenseTotalDisplay').textContent = formatRupiahFull(total);
+
+            const container = document.getElementById('expenseList');
+            if (expenses.length === 0) {
+                container.innerHTML =
+                    `<div class="empty-state"><span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" ry="2"/><line x1="8" y1="21" x2="8" y2="15"/><line x1="16" y1="21" x2="16" y2="15"/><line x1="2" y1="9" x2="22" y2="9"/></svg></span>Belum ada pengeluaran</div>`;
+            } else {
+                container.innerHTML = expenses.map(tx => `
+                    <div class="tx-item">
+                        <div class="left">
+                            <div class="cat">${tx.category} ${tx.asset ? '· ' + tx.asset : ''}</div>
+                            <div class="desc">${tx.description || '—'}</div>
+                        </div>
+                        <div class="right">
+                            <div class="amt expense">- ${formatRupiahFull(tx.amount)}</div>
+                            <div class="date">${tx.date}</div>
+                            <button class="del-btn" onclick="deleteTransaction('${tx.id}')">✕</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderAssets() {
+            const container = document.getElementById('assetList');
+            const names = Object.keys(data.assets);
+            const total = getTotalBalance();
+
+            if (names.length === 0) {
+                container.innerHTML =
+                    `<div class="empty-state"><span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg></span>Belum ada aset</div>`;
+            } else {
+                container.innerHTML = names.map(name => {
+                    const val = Number(data.assets[name]) || 0;
+                    const pct = total > 0 ? ((val / total) * 100) : 0;
+                    return `
+                        <div class="asset-item">
+                            <span class="name">${name}</span>
+                            <div class="input-wrap">
+                                <span class="currency-symbol">Rp</span>
+                                <input type="number" value="${Math.round(val)}" 
+                                    onchange="updateAsset('${name}', this.value)"
+                                    onfocus="this.select()"
+                                    min="0" step="1" />
+                            </div>
+                            <span class="pct">${pct.toFixed(1)}%</span>
+                            <button class="del-btn" onclick="deleteAsset('${name}')" style="font-size:16px;background:transparent;border:none;color:var(--text-muted);cursor:pointer;">✕</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('assetTotalDisplay').textContent = `Total: ${formatRupiahFull(total)}`;
+            renderPieChart();
+        }
+
+        // ============================================================
+        //  CHARTS - ECharts untuk Pie
+        // ============================================================
+        let pieChartInstance = null;
+
+        function renderPieChart() {
+            const el = document.getElementById('pieChart');
+            if (!el) return;
+            if (pieChartInstance) pieChartInstance.dispose();
+            pieChartInstance = echarts.init(el);
+
+            const names = Object.keys(data.assets);
+            const values = names.map(n => Number(data.assets[n]) || 0);
+
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: function(params) {
+                        return `${params.name}<br/>${formatRupiahFull(params.value)} (${params.percent}%)`;
+                    }
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: '5%',
+                    top: 'center',
+                    textStyle: { color: 'var(--text-secondary)', fontSize: 11 },
+                    itemWidth: 12,
+                    itemHeight: 12,
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['45%', '72%'],
+                    avoidLabelOverlap: true,
+                    itemStyle: {
+                        borderRadius: 6,
+                        borderColor: 'var(--bg-card)',
+                        borderWidth: 2
+                    },
+                    label: {
+                        show: false,
+                    },
+                    emphasis: {
+                        label: { show: true, fontSize: 13, fontWeight: 'bold' }
+                    },
+                    data: names.map((name, i) => ({
+                        name: name,
+                        value: values[i] || 0,
+                        itemStyle: {
+                            color: ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'][i % 7]
+                        }
+                    }))
+                }]
+            };
+
+            pieChartInstance.setOption(option);
+            window.addEventListener('resize', () => pieChartInstance && pieChartInstance.resize());
+        }
+
+        // ============================================================
+        //  CHARTS - ApexCharts Candlestick (Presisi Gambar Referensi)
+        // ============================================================
+        let apexCandleChart = null;
+
+        function buildCandleData(days) {
+            const history = [...data.portfolioHistory].sort((a, b) => a.date.localeCompare(b.date));
+            
+            // Apabila belum ada riwayat transaksi, buat pola data realistis persis seperti tren pada gambar
+            if (history.length === 0) {
+                const dummy = [];
+                const now = new Date();
+                let baseVal = 1360000;
+                
+                for (let i = 30; i >= 0; i--) {
+                    const d = new Date(now);
+                    d.setDate(d.getDate() - i);
+                    
+                    let openVal, closeVal, highVal, lowVal;
+                    
+                    if (i === 0) {
+                        // Batang merah panjang di akhir seperti gambar
+                        openVal = 1540000;
+                        closeVal = 1435000;
+                        highVal = 1545000;
+                        lowVal = 1430000;
+                    } else {
+                        const change = (Math.random() - 0.42) * 20000;
+                        openVal = baseVal;
+                        closeVal = baseVal + change;
+                        highVal = Math.max(openVal, closeVal) + Math.random() * 12000;
+                        lowVal = Math.min(openVal, closeVal) - Math.random() * 12000;
+                        baseVal = closeVal;
+                    }
+
+                    dummy.push({
+                        date: d.toISOString().slice(0, 10),
+                        open: Math.round(openVal),
+                        high: Math.round(highVal),
+                        low: Math.round(lowVal),
+                        close: Math.round(closeVal)
+                    });
+                }
+                return dummy;
+            }
+
+            const cutoff = new Date();
+            cutoff.setDate(cutoff.getDate() - days);
+            const cutoffStr = cutoff.toISOString().slice(0, 10);
+            let filtered = history.filter(h => h.date >= cutoffStr);
+            if (filtered.length < 2) filtered = history;
+            return filtered;
+        }
+
+        function renderStatistics() {
+            const activeBtn = document.querySelector('#candleBtnGroup button.active');
+            const rangeDays = activeBtn ? parseInt(activeBtn.dataset.range) : 7;
+            
+            // Ubah sublabel teks sesuai tombol yang dipilih
+            const subLabelEl = document.getElementById('chartSubLabel');
+            if (subLabelEl) {
+                if (rangeDays === 7) subLabelEl.textContent = 'Grafik Portofolio (DAILY)';
+                else if (rangeDays === 30) subLabelEl.textContent = 'Grafik Portofolio (WEEKLY)';
+                else if (rangeDays === 90) subLabelEl.textContent = 'Grafik Portofolio (MONTHLY)';
+                else subLabelEl.textContent = 'Grafik Portofolio (YEARLY)';
+            }
+
+            const rawData = buildCandleData(rangeDays);
+            
+            const seriesData = rawData.map(item => ({
+                x: new Date(item.date).getTime(),
+                y: [item.open, item.high, item.low, item.close]
+            }));
+
+            const isDark = data.settings.darkMode;
+            const textColor = isDark ? '#cbd5e1' : '#475569';
+            const gridColor = isDark ? '#334155' : '#e2e8f0';
+
+            const options = {
+                series: [{
+                    name: 'Nilai Portofolio',
+                    data: seriesData
+                }],
+                chart: {
+                    type: 'candlestick',
+                    height: 380,
+                    toolbar: {
+                        show: true,
+                        autoSelected: 'zoom',
+                        tools: {
+                            download: false,
+                            selection: true,
+                            zoom: true,
+                            zoomin: true,
+                            zoomout: true,
+                            pan: true,
+                            reset: true
+                        }
+                    },
+                    background: 'transparent',
+                    fontFamily: 'Inter, sans-serif'
+                },
+                theme: {
+                    mode: isDark ? 'dark' : 'light'
+                },
+                plotOptions: {
+                    candlestick: {
+                        colors: {
+                            upward: '#10b981',    // Hijau
+                            downward: '#ef4444'   // Merah
+                        },
+                        wick: {
+                            useFillColor: true
+                        }
+                    }
+                },
+                xaxis: {
+                    type: 'datetime',
+                    labels: {
+                        style: {
+                            colors: textColor,
+                            fontSize: '11px'
+                        }
+                    },
+                    axisBorder: { show: false },
+                    axisTicks: { show: false }
+                },
+                yaxis: {
+                    tooltip: {
+                        enabled: true
+                    },
+                    labels: {
+                        style: {
+                            colors: textColor,
+                            fontSize: '11px'
+                        },
+                        formatter: function (val) {
+                            if (val >= 1000) {
+                                return 'Rp ' + Math.round(val / 1000) + 'k';
+                            }
+                            return 'Rp ' + val;
+                        }
+                    }
+                },
+                grid: {
+                    borderColor: gridColor,
+                    strokeDashArray: 0,
+                    xaxis: {
+                        lines: { show: false }
+                    },
+                    yaxis: {
+                        lines: { show: true }
+                    }
+                },
+                tooltip: {
+                    theme: isDark ? 'dark' : 'light',
+                    y: {
+                        formatter: function (val) {
+                            return formatRupiahFull(val);
+                        }
+                    }
+                }
+            };
+
+            const container = document.querySelector("#candlestickApexChart");
+            if (!container) return;
+
+            if (apexCandleChart) {
+                apexCandleChart.destroy();
+            }
+
+            apexCandleChart = new ApexCharts(container, options);
+            apexCandleChart.render();
+        }
+
+        // ============================================================
+        //  TOAST
+        // ============================================================
+        let toastTimer = null;
+
+        function toast(msg, type = 'info') {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = 'toast ' + type;
+            clearTimeout(toastTimer);
+            void el.offsetWidth;
+            el.classList.add('show');
+            toastTimer = setTimeout(() => {
+                el.classList.remove('show');
+            }, 2800);
+        }
+
+        // ============================================================
+        //  INIT
+        // ============================================================
+        function init() {
+            const defaults = getDefaultData().assets;
+            for (const key in defaults) {
+                if (!data.assets[key]) data.assets[key] = defaults[key];
+            }
+            if (data.portfolioHistory.length === 0 && data.transactions.length > 0) {
+                rebuildPortfolioHistory();
+            }
+            applyTheme();
+            renderAll();
+
+            // Set tanggal default
+            document.getElementById('incomeDate').value = getToday();
+            document.getElementById('expenseDate').value = getToday();
+
+            document.getElementById('budgetInput').value = data.settings.budgetLimit || 0;
+            document.getElementById('budgetInput').onchange = function() {
+                const val = parseFloat(this.value);
+                if (!isNaN(val) && val >= 0) {
+                    data.settings.budgetLimit = val;
+                    saveData();
+                    toast('Batas anggaran diperbarui', 'success');
+                }
+            };
+
+            // Event listener untuk button group candlestick
+            document.querySelectorAll('#candleBtnGroup button').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('#candleBtnGroup button').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    renderStatistics();
+                });
+            });
+
+            let resizeTimer;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    if (pieChartInstance) pieChartInstance.resize();
+                }, 200);
+            });
+
+            // Navigasi awal
+            navigateTo('index');
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
